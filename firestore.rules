@@ -1,0 +1,196 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 3 && slug.size() <= 32 && slug.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidLanguage(lang) {
+      return lang in [
+        'plaintext',
+        'typescript',
+        'javascript',
+        'python',
+        'rust',
+        'go',
+        'bash',
+        'json',
+        'sql',
+        'yaml',
+        'markdown',
+        'css',
+        'html',
+        'diff'
+      ];
+    }
+
+    function isValidVisibility(vis) {
+      return vis in ['public', 'unlisted', 'private'];
+    }
+
+    function isValidSnippet(data, snippetId) {
+      return data.keys().hasAll([
+        'slug',
+        'title',
+        'content',
+        'language',
+        'visibility',
+        'ownerId',
+        'ownerHandle',
+        'lineCount',
+        'byteSize',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'slug',
+        'title',
+        'content',
+        'language',
+        'visibility',
+        'ownerId',
+        'ownerHandle',
+        'lineCount',
+        'byteSize',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidSlug(data.slug) &&
+      data.slug == snippetId &&
+      data.title is string &&
+      data.title.size() >= 1 &&
+      data.title.size() <= 120 &&
+      data.content is string &&
+      data.content.size() >= 1 &&
+      data.content.size() <= 200000 &&
+      data.language is string &&
+      data.language.size() <= 32 &&
+      isValidLanguage(data.language) &&
+      data.visibility is string &&
+      data.visibility.size() <= 16 &&
+      isValidVisibility(data.visibility) &&
+      isValidId(data.ownerId) &&
+      data.ownerHandle is string &&
+      data.ownerHandle.size() >= 1 &&
+      data.ownerHandle.size() <= 48 &&
+      data.lineCount is int &&
+      data.lineCount >= 1 &&
+      data.lineCount <= 50000 &&
+      data.byteSize is int &&
+      data.byteSize >= 1 &&
+      data.byteSize <= 800000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'handle', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['uid', 'handle', 'createdAt', 'updatedAt']) &&
+      isValidId(data.uid) &&
+      data.uid == userId &&
+      data.handle is string &&
+      data.handle.size() >= 1 &&
+      data.handle.size() <= 48 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    match /snippets/{snippetId} {
+      allow get: if isValidSlug(snippetId) && (
+        resource == null ||
+        existing().visibility == 'public' ||
+        existing().visibility == 'unlisted' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+
+      allow list: if (
+        existing().visibility == 'public' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+
+      allow create: if isEmailVerified() &&
+        isValidSlug(snippetId) &&
+        isValidSnippet(incoming(), snippetId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified() &&
+        isValidSlug(snippetId) &&
+        isValidSnippet(incoming(), snippetId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().slug == existing().slug &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'content',
+          'language',
+          'visibility',
+          'lineCount',
+          'byteSize',
+          'updatedAt'
+        ]);
+
+      allow delete: if isEmailVerified() &&
+        isValidSlug(snippetId) &&
+        existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+
+      allow create: if isEmailVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['handle', 'updatedAt']);
+
+      allow delete: if isEmailVerified() &&
+        isValidId(userId) &&
+        isOwner(userId);
+    }
+  }
+}

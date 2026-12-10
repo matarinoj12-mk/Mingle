@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "Snippet": {
+      "title": "Snippet",
+      "description": "A shared code snippet or plain text entry stored in ttybin.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "URL-safe short identifier matching the document ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-readable title or filename for the snippet."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200000,
+          "description": "Raw code or plain text payload."
+        },
+        "language": {
+          "type": "string",
+          "enum": [
+            "plaintext",
+            "typescript",
+            "javascript",
+            "python",
+            "rust",
+            "go",
+            "bash",
+            "json",
+            "sql",
+            "yaml",
+            "markdown",
+            "css",
+            "html",
+            "diff"
+          ],
+          "description": "Syntax highlighter language identifier."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "unlisted", "private"],
+          "description": "Access level for listing and direct retrieval."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the snippet author."
+        },
+        "ownerHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "Sanitized non-PII author handle."
+        },
+        "lineCount": {
+          "type": "integer",
+          "description": "Number of lines in the snippet."
+        },
+        "byteSize": {
+          "type": "integer",
+          "description": "UTF-8 byte length of the snippet content."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": [
+        "slug",
+        "title",
+        "content",
+        "language",
+        "visibility",
+        "ownerId",
+        "ownerHandle",
+        "lineCount",
+        "byteSize",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Minimal non-PII terminal profile for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "Preferred terminal handle."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "handle", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/snippets/{snippetId}": {
+      "schema": { "$ref": "#/entities/Snippet" },
+      "description": "Shared terminal snippets and user vault entries."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user terminal profile keyed by Auth UID."
+    }
+  }
+}

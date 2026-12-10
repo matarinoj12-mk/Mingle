@@ -1,0 +1,6 @@
+{
+  "name": "ttybin — Terminal Code & Text Portal",
+  "description": "A keyboard-first, terminal-native portal for sharing code snippets and plain text via curl or an interactive web console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
